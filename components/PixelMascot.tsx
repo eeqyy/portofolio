@@ -1,5 +1,6 @@
 import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRetroAudio } from "~/composables/useRetroAudio";
+import { useSceneInteraction } from "~/composables/useSceneInteraction";
 
 interface BurstParticle {
   id: number;
@@ -12,16 +13,18 @@ interface BurstParticle {
 }
 
 const DAY_LINES = [
+  "Tips: Klik mercusuar di latar untuk memanggil burung camar piksel!",
   "Tips: Arahkan kursor ke awan di langit—mereka bakal memantul lembut!",
   "Fun fact: Eki berasal dari Garut dan suka main gitar di waktu luang.",
   "Di Babak 02, gulir pelan untuk melihat kartu proyek meluncur horizontal!",
-  "Coba nyalakan Mode Malam di kanan atas—lihat lampu mercusuar berputar 360°!",
+  "Coba nyalakan Mode Malam di kanan atas—klik mercusuar agar lampunya mengikuti kursor!",
   "Eki juga membangun Xora Tech untuk membantu UMKM masuk ke ranah digital.",
   "Kamu bisa menyalakan efek suara retro lewat tombol SFX di header!",
 ];
 
 const NIGHT_LINES = [
-  "Malam yang tenang... kunang-kunang di padang rumput mulai menyala!",
+  "Malam yang tenang... klik di mana saja untuk melihat kunang-kunang berhamburan!",
+  "Coba klik puncak mercusuar—sorotan lampunya akan mengunci & mengikuti kursormu!",
   "Lihat lentera kecilku! Di puncak menara, cahaya mercusuar berputar 360°.",
   "Fun fact: Selain ngoding, Eki suka menggambar, menulis, dan membaca.",
   "Saat cahaya mercusuar mengarah ke kita, pendar pikselnya ikut menyala terang!",
@@ -38,6 +41,7 @@ export default defineComponent({
   },
   setup(props) {
     const { playChime } = useRetroAudio();
+    const { isHoveringLighthouse, isPlayingWithSky } = useSceneInteraction();
 
     const mascotRef = ref<HTMLButtonElement | null>(null);
     const isHovered = ref(false);
@@ -50,13 +54,19 @@ export default defineComponent({
 
     let frameTimer = 0;
     let bubbleTimer = 0;
+    let jumpTimer = 0;
     let particleRaf = 0;
     let particleSeed = 1;
     let reducedMotion = false;
 
     const isPointing = computed(() => props.activeChapter === "babak-2");
     const isDrowsy = computed(
-      () => props.isNight && !props.isScrolling && !isHovered.value && !isJumping.value,
+      () =>
+        props.isNight &&
+        !props.isScrolling &&
+        !isHovered.value &&
+        !isJumping.value &&
+        !isPlayingWithSky.value,
     );
 
     function showRandomDialog() {
@@ -119,7 +129,8 @@ export default defineComponent({
       if (!reducedMotion) {
         isJumping.value = true;
         spawnBurst();
-        window.setTimeout(() => {
+        window.clearTimeout(jumpTimer);
+        jumpTimer = window.setTimeout(() => {
           isJumping.value = false;
         }, 380);
       }
@@ -156,6 +167,7 @@ export default defineComponent({
       window.removeEventListener("pointermove", handlePointerMove);
       window.clearInterval(frameTimer);
       window.clearTimeout(bubbleTimer);
+      window.clearTimeout(jumpTimer);
       if (particleRaf) cancelAnimationFrame(particleRaf);
     });
 
@@ -184,7 +196,7 @@ export default defineComponent({
               class="pixel-box relative max-w-[260px] p-3 text-xs leading-relaxed text-[var(--ink)] sm:max-w-[290px] sm:text-[13px]"
             >
               <p class="font-pixel text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                Lumi · Penjaga Kecil
+                Eqy · Penjaga Kecil
               </p>
               <p class="mt-1">{bubbleText.value}</p>
             </div>
@@ -226,7 +238,7 @@ export default defineComponent({
             ref={mascotRef}
             type="button"
             data-cursor="mascot"
-            aria-label="Maskot pemandu Lumi. Klik untuk tips, fun fact, dan animasi"
+            aria-label="Maskot pemandu Eqy. Klik untuk tips, fun fact, dan animasi"
             onClick={handleClick}
             onMouseenter={() => {
               isHovered.value = true;
@@ -243,13 +255,19 @@ export default defineComponent({
                   : "translate3d(0, 0, 0)",
             }}
           >
-            {/* Cute hover emote */}
-            {(isHovered.value || isPointing.value) && (
+            {/* Cute hover / sky reaction emote */}
+            {(isHovered.value || isPointing.value || isHoveringLighthouse.value || isPlayingWithSky.value) && (
               <span
                 aria-hidden="true"
                 class="absolute -right-2 -top-3 border-2 border-[var(--border-pixel)] bg-[var(--accent)] px-1.5 py-0.5 font-pixel text-[10px] font-bold text-[var(--accent-ink)]"
               >
-                {isHovered.value ? "!" : "→"}
+                {isHovered.value
+                  ? "!"
+                  : isHoveringLighthouse.value
+                    ? "✦"
+                    : isPlayingWithSky.value
+                      ? "♪"
+                      : "→"}
               </span>
             )}
 
@@ -348,7 +366,7 @@ export default defineComponent({
 
             <div class="hidden pr-1 text-left sm:block">
               <div class="font-pixel text-xs font-bold leading-none text-[var(--ink)]">
-                Lumi
+                Eqy
               </div>
               <div class="mt-1 font-pixel text-[10px] leading-none text-[var(--muted)]">
                 {props.isScrolling

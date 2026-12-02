@@ -1,4 +1,4 @@
-import { computed, defineComponent, ref } from "vue";
+import { computed, defineComponent, onBeforeUnmount, ref } from "vue";
 import { useRetroAudio } from "~/composables/useRetroAudio";
 
 const STORY_BEATS = [
@@ -21,7 +21,7 @@ const STORY_BEATS = [
     headlinePrefix: "Mari telusuri ",
     headlineAccent: "jejak karya",
     headlineSuffix: " di balik cahaya.",
-    body: "Gulir terus ke bawah untuk melintasi galeri horizontal proyek, bertemu penjaga mercusuar, atau klik Lumi di pojok kiri bawah untuk tips interaktif.",
+    body: "Gulir terus ke bawah untuk melintasi galeri horizontal proyek, bertemu penjaga mercusuar, atau klik Eqy di pojok kiri bawah untuk tips interaktif.",
   },
 ];
 
@@ -36,6 +36,7 @@ export default defineComponent({
     const sectionRef = ref<HTMLElement | null>(null);
     const manualBeat = ref<number | null>(null);
     const { playClick } = useRetroAudio();
+    let beatTimer = 0;
 
     const scrollBeat = computed(() => {
       if (props.reducedMotion || !sectionRef.value) return 0;
@@ -57,10 +58,15 @@ export default defineComponent({
     function selectBeat(index: number) {
       playClick(600);
       manualBeat.value = index;
-      window.setTimeout(() => {
+      window.clearTimeout(beatTimer);
+      beatTimer = window.setTimeout(() => {
         manualBeat.value = null;
       }, 3600);
     }
+
+    onBeforeUnmount(() => {
+      window.clearTimeout(beatTimer);
+    });
 
     return () => (
       <section

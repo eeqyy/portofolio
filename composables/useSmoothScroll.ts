@@ -54,7 +54,7 @@ export function useSmoothScroll() {
   }
 
   onMounted(() => {
-    reducedMotion = window.matchMedia(
+    reducedMotion.value = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     targetY = window.scrollY || 0;
@@ -65,7 +65,7 @@ export function useSmoothScroll() {
     window.addEventListener("scroll", onNativeScroll, { passive: true });
     window.addEventListener("resize", onNativeScroll, { passive: true });
 
-    if (!reducedMotion) {
+    if (!reducedMotion.value) {
       rafId = requestAnimationFrame(tick);
     }
   });

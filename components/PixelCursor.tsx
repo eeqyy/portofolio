@@ -1,4 +1,5 @@
-import { defineComponent, onBeforeUnmount, onMounted, ref } from "vue";
+import { defineComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useSceneInteraction, type CursorZone } from "~/composables/useSceneInteraction";
 
 interface TrailDot {
   x: number;
@@ -17,10 +18,12 @@ export default defineComponent({
   setup(props) {
     const enabled = ref(false);
     const visible = ref(false);
-    const mode = ref<"default" | "pointer" | "mascot" | "sky">("default");
+    const mode = ref<CursorZone>("default");
     const posX = ref(-100);
     const posY = ref(-100);
     const canvasRef = ref<HTMLCanvasElement | null>(null);
+    const { cursorZone, isHoveringLighthouse, isPlayingWithSky } =
+      useSceneInteraction();
 
     const trail: TrailDot[] = [];
     let mediaQuery: MediaQueryList | null = null;
@@ -46,18 +49,27 @@ export default defineComponent({
 
     function detectMode(target: EventTarget | null, y: number) {
       if (!(target instanceof Element)) {
-        mode.value = y < window.innerHeight * 0.42 ? "sky" : "default";
-        return;
-      }
-      if (target.closest("[data-cursor='mascot']")) {
+        mode.value = isHoveringLighthouse.value
+          ? "lighthouse"
+          : y < window.innerHeight * 0.42
+            ? "sky"
+            : "default";
+      } else if (target.closest("[data-cursor='mascot']")) {
         mode.value = "mascot";
       } else if (target.closest("a, button, [role='button']")) {
         mode.value = "pointer";
+      } else if (isHoveringLighthouse.value) {
+        mode.value = "lighthouse";
+      } else if (target.closest("[data-cursor='card']")) {
+        mode.value = "card";
       } else if (y < window.innerHeight * 0.42) {
         mode.value = "sky";
       } else {
         mode.value = "default";
       }
+      cursorZone.value = mode.value;
+      isPlayingWithSky.value =
+        mode.value === "sky" || mode.value === "lighthouse";
     }
 
     function onPointerMove(e: PointerEvent) {
@@ -90,6 +102,7 @@ export default defineComponent({
 
     function onLeave() {
       visible.value = false;
+      isPlayingWithSky.value = false;
     }
 
     function tick() {
@@ -118,11 +131,35 @@ export default defineComponent({
       rafId = requestAnimationFrame(tick);
     }
 
+    function startLoop() {
+      if (!rafId && enabled.value) {
+        rafId = requestAnimationFrame(tick);
+      }
+    }
+
+    function stopLoop() {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
     function updateMedia(e?: MediaQueryListEvent) {
       enabled.value = e ? e.matches : Boolean(mediaQuery?.matches);
       syncClass(enabled.value);
-      if (!enabled.value) visible.value = false;
+      if (!enabled.value) {
+        visible.value = false;
+        stopLoop();
+      } else {
+        startLoop();
+      }
     }
+
+    watch(enabled, async (isOn) => {
+      if (!isOn) return;
+      await nextTick();
+      resizeCanvas();
+    });
 
     onMounted(() => {
       mediaQuery = window.matchMedia(
@@ -131,13 +168,10 @@ export default defineComponent({
       updateMedia();
       mediaQuery.addEventListener("change", updateMedia);
 
-      resizeCanvas();
       window.addEventListener("resize", resizeCanvas);
       window.addEventListener("pointermove", onPointerMove, { passive: true });
       document.documentElement.addEventListener("pointerleave", onLeave);
       window.addEventListener("blur", onLeave);
-
-      rafId = requestAnimationFrame(tick);
     });
 
     onBeforeUnmount(() => {
@@ -147,7 +181,7 @@ export default defineComponent({
       document.documentElement.removeEventListener("pointerleave", onLeave);
       window.removeEventListener("blur", onLeave);
       syncClass(false);
-      if (rafId) cancelAnimationFrame(rafId);
+      stopLoop();
     });
 
     return () => {
@@ -181,6 +215,18 @@ export default defineComponent({
                   <rect x="2" y="6" width="2" height="4" fill="#ffd56b" />
                   <rect x="4" y="11" width="6" height="3" fill="#2a282c" />
                 </>
+              ) : mode.value === "card" ? (
+                <>
+                  {/* Pixel magnifying glass for project cards */}
+                  <rect x="3" y="1" width="6" height="2" fill="#2a282c" />
+                  <rect x="1" y="3" width="2" height="6" fill="#2a282c" />
+                  <rect x="9" y="3" width="2" height="6" fill="#2a282c" />
+                  <rect x="3" y="9" width="6" height="2" fill="#2a282c" />
+                  <rect x="3" y="3" width="6" height="6" fill="#bfe9f5" />
+                  <rect x="4" y="4" width="2" height="2" fill="#ffffff" />
+                  <rect x="9" y="9" width="2" height="2" fill="#c95f3f" />
+                  <rect x="11" y="11" width="3" height="3" fill="#c95f3f" />
+                </>
               ) : mode.value === "mascot" ? (
                 <>
                   <rect x="2" y="3" width="4" height="4" fill="#ff7d8a" />
@@ -188,6 +234,15 @@ export default defineComponent({
                   <rect x="2" y="5" width="10" height="4" fill="#ff7d8a" />
                   <rect x="4" y="9" width="6" height="2" fill="#ff7d8a" />
                   <rect x="6" y="11" width="2" height="2" fill="#ff7d8a" />
+                </>
+              ) : mode.value === "lighthouse" || (props.isNight && mode.value === "sky") ? (
+                <>
+                  {/* Pixel lantern / beacon icon */}
+                  <rect x="5" y="1" width="4" height="2" fill="#2a282c" />
+                  <rect x="4" y="3" width="6" height="2" fill="#c95f3f" />
+                  <rect x="4" y="5" width="6" height="6" fill="#ffe680" />
+                  <rect x="5" y="6" width="4" height="4" fill="#fff9d6" />
+                  <rect x="3" y="11" width="8" height="2" fill="#2a282c" />
                 </>
               ) : mode.value === "sky" ? (
                 <>

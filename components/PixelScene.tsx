@@ -1,4 +1,6 @@
 import { defineComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useRetroAudio } from "~/composables/useRetroAudio";
+import { useSceneInteraction } from "~/composables/useSceneInteraction";
 import {
   PixelCelestialSprite,
   PixelCloudSprite,
@@ -28,6 +30,9 @@ interface Firefly {
   vy: number;
   phase: number;
   size: number;
+  seeker: boolean;
+  orbitAngle: number;
+  orbitRadius: number;
 }
 
 interface Star {
@@ -35,6 +40,23 @@ interface Star {
   y: number;
   phase: number;
   size: number;
+}
+
+interface Seagull {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  flap: number;
+  life: number;
+}
+
+interface ShootingStar {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
 }
 
 export default defineComponent({
@@ -52,6 +74,11 @@ export default defineComponent({
 
     const flareIntensity = ref(0);
     const swayFrame = ref(0);
+    const flagFrame = ref(0);
+    const pointerGrassX = ref(-1);
+    const isSquashing = ref(false);
+    const { isHoveringLighthouse } = useSceneInteraction();
+    const { playClick } = useRetroAudio();
 
     const clouds: CloudState[] = [
       { id: 0, baseX: 8, baseY: 13, width: 132, speed: 0.42, depth: 0.14, variant: 0, driftX: 0, offsetX: 0, offsetY: 0, vx: 0, vy: 0 },
@@ -69,9 +96,14 @@ export default defineComponent({
     let reducedMotion = false;
     let beamAngle = 0.4; // radians: 360° searchlight rotation
     let swayTimer = 0;
+    let flagTimer = 0;
+    let lighthouseClickTimer = 0;
+    let squashTimer = 0;
 
     const fireflies: Firefly[] = [];
     const stars: Star[] = [];
+    const seagulls: Seagull[] = [];
+    const shootingStars: ShootingStar[] = [];
 
     function seedParticles(width: number, height: number) {
       fireflies.length = 0;
@@ -86,6 +118,9 @@ export default defineComponent({
           vy: (Math.random() - 0.5) * 11,
           phase: Math.random() * Math.PI * 2,
           size: Math.random() > 0.5 ? 4 : 3,
+          seeker: i % 5 < 2, // ~40% organically follow/orbit cursor at night
+          orbitAngle: Math.random() * Math.PI * 2,
+          orbitRadius: 24 + Math.random() * 44,
         });
       }
 
@@ -167,6 +202,31 @@ export default defineComponent({
       }
     }
 
+    function spawnSeagulls(originX: number, originY: number) {
+      if (reducedMotion || seagulls.length > 8) return;
+      for (let i = 0; i < 3; i++) {
+        seagulls.push({
+          x: originX + (Math.random() - 0.5) * 20,
+          y: originY + (Math.random() - 0.5) * 14,
+          vx: -38 - Math.random() * 42,
+          vy: -24 - Math.random() * 26,
+          flap: Math.random() * Math.PI * 2,
+          life: 1,
+        });
+      }
+    }
+
+    function spawnShootingStar(width: number, height: number) {
+      if (reducedMotion || shootingStars.length > 2) return;
+      shootingStars.push({
+        x: width * (0.15 + Math.random() * 0.55),
+        y: height * (0.06 + Math.random() * 0.18),
+        vx: -210 - Math.random() * 90,
+        vy: 85 + Math.random() * 45,
+        life: 1,
+      });
+    }
+
     function drawCanvases(dt: number, width: number, height: number) {
       const backCtx = backCanvasRef.value?.getContext("2d");
       const frontCtx = frontCanvasRef.value?.getContext("2d");
@@ -197,16 +257,46 @@ export default defineComponent({
           backCtx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
         }
 
-        // 2) 360-degree rotating beacon via Math.sin & Math.cos
-        if (!reducedMotion) {
-          beamAngle = (beamAngle + dt * 0.72) % (Math.PI * 2);
+        // Pixel shooting stars triggered when hovering lighthouse at night
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const st = shootingStars[i];
+          if (!reducedMotion) {
+            st.x += st.vx * dt;
+            st.y += st.vy * dt;
+            st.life -= dt * 0.95;
+          }
+          if (st.life <= 0) {
+            shootingStars.splice(i, 1);
+            continue;
+          }
+          const sx = Math.round(st.x / 2) * 2;
+          const sy = Math.round(st.y / 2) * 2;
+          backCtx.fillStyle = `rgba(255, 244, 196, ${Math.min(1, st.life).toFixed(2)})`;
+          backCtx.fillRect(sx, sy, 4, 4);
+          backCtx.fillStyle = `rgba(255, 224, 130, ${(st.life * 0.55).toFixed(2)})`;
+          backCtx.fillRect(sx + 6, sy - 2, 4, 2);
+          backCtx.fillRect(sx + 12, sy - 4, 4, 2);
         }
-        const cosA = Math.cos(beamAngle);
-        const sinA = Math.sin(beamAngle);
 
-        // Bright forward flare when beam sweeps across the viewer (sinA > 0 & |cosA| small)
-        const forwardFocus = Math.max(0, sinA) * (1 - Math.abs(cosA) * 0.65);
-        flareIntensity.value = Number(Math.pow(forwardFocus, 1.5).toFixed(2));
+        // 2) 360-degree rotating beacon, or cursor-locked tracking when hovering lighthouse
+        let cosA = 0;
+        let sinA = 0;
+        if (isHoveringLighthouse.value && pointerActive && !reducedMotion) {
+          const dx = pointerX - lanternX;
+          const dy = pointerY - lanternY;
+          const dist = Math.max(1, Math.hypot(dx, dy));
+          cosA = dx / dist;
+          sinA = Math.max(0.25, Math.min(1, 0.5 + (dy / dist) * 0.5));
+          flareIntensity.value = 0.92;
+        } else {
+          if (!reducedMotion) {
+            beamAngle = (beamAngle + dt * 0.72) % (Math.PI * 2);
+          }
+          cosA = Math.cos(beamAngle);
+          sinA = Math.sin(beamAngle);
+          const forwardFocus = Math.max(0, sinA) * (1 - Math.abs(cosA) * 0.65);
+          flareIntensity.value = Number(Math.pow(forwardFocus, 1.5).toFixed(2));
+        }
 
         if (sinA < 0) {
           // Pointing behind the tower -> draw dimmed on back canvas
@@ -216,21 +306,33 @@ export default defineComponent({
           drawPixelBeam(frontCtx, lanternX, lanternY, cosA, sinA, width, true);
         }
 
-        // 3) Organic pixel fireflies on front canvas
+        // 3) Organic pixel fireflies on front canvas (~40% steer & orbit around cursor)
         for (const f of fireflies) {
           if (!reducedMotion) {
             f.phase += dt * 2.2;
-            f.vx += Math.sin(f.phase * 0.7) * 6 * dt;
-            f.vy += Math.cos(f.phase * 0.9) * 4 * dt;
-            f.vx = Math.max(-20, Math.min(20, f.vx));
-            f.vy = Math.max(-14, Math.min(14, f.vy));
+            if (f.seeker && pointerActive) {
+              f.orbitAngle += dt * 1.9;
+              const targetX = pointerX + Math.cos(f.orbitAngle) * f.orbitRadius;
+              const targetY = pointerY + Math.sin(f.orbitAngle) * (f.orbitRadius * 0.68);
+              f.vx += (targetX - f.x) * 3.4 * dt;
+              f.vy += (targetY - f.y) * 3.4 * dt;
+              f.vx *= 0.94;
+              f.vy *= 0.94;
+            } else {
+              f.vx += Math.sin(f.phase * 0.7) * 6 * dt;
+              f.vy += Math.cos(f.phase * 0.9) * 4 * dt;
+              f.vx = Math.max(-24, Math.min(24, f.vx));
+              f.vy = Math.max(-18, Math.min(18, f.vy));
+            }
             f.x += f.vx * dt;
             f.y += f.vy * dt;
 
             if (f.x < -10) f.x = width + 10;
             if (f.x > width + 10) f.x = -10;
-            if (f.y < height * 0.52) f.y = height * 0.94;
-            if (f.y > height * 0.97) f.y = height * 0.54;
+            if (!f.seeker || !pointerActive) {
+              if (f.y < height * 0.52) f.y = height * 0.94;
+              if (f.y > height * 0.97) f.y = height * 0.54;
+            }
           }
 
           const pulse = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(f.phase));
@@ -257,6 +359,29 @@ export default defineComponent({
           frontCtx.fillStyle = `rgba(255, 248, 224, ${alpha.toFixed(2)})`;
           frontCtx.fillRect(Math.round(f.x), Math.round(f.y), 2, 2);
         }
+
+        // Day mode: crisp pixel seagulls flying out when hovering lighthouse
+        for (let i = seagulls.length - 1; i >= 0; i--) {
+          const g = seagulls[i];
+          if (!reducedMotion) {
+            g.x += g.vx * dt;
+            g.y += g.vy * dt;
+            g.vy += 4 * dt;
+            g.flap += dt * 10;
+            g.life -= dt * 0.38;
+          }
+          if (g.life <= 0 || g.x < -24 || g.y < -24) {
+            seagulls.splice(i, 1);
+            continue;
+          }
+          const gx = Math.round(g.x / 2) * 2;
+          const gy = Math.round(g.y / 2) * 2;
+          const wingUp = Math.sin(g.flap) > 0;
+          frontCtx.fillStyle = `rgba(253, 248, 236, ${Math.min(1, g.life * 1.5).toFixed(2)})`;
+          frontCtx.fillRect(gx + 2, gy + 2, 4, 2);
+          frontCtx.fillRect(gx, wingUp ? gy : gy + 4, 2, 2);
+          frontCtx.fillRect(gx + 6, wingUp ? gy : gy + 4, 2, 2);
+        }
       }
     }
 
@@ -265,11 +390,18 @@ export default defineComponent({
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      // Discrete stepped pixel grass sway
+      // Discrete stepped pixel grass sway & faster flag flutter on hover
       swayTimer += dt;
       if (swayTimer > 0.55) {
         swayTimer = 0;
         swayFrame.value = (swayFrame.value + 1) % 3;
+      }
+
+      flagTimer += dt;
+      const flagInterval = isHoveringLighthouse.value ? 0.12 : 0.36;
+      if (flagTimer > flagInterval) {
+        flagTimer = 0;
+        flagFrame.value = (flagFrame.value + 1) % 2;
       }
 
       const stage = stageRef.value;
@@ -333,10 +465,83 @@ export default defineComponent({
         pointerX <= rect.width &&
         pointerY >= 0 &&
         pointerY <= rect.height;
+
+      if (pointerActive && pointerY > rect.height * 0.72) {
+        pointerGrassX.value = Math.round((pointerX / Math.max(1, rect.width)) * 320);
+      } else {
+        pointerGrassX.value = -1;
+      }
+    }
+
+    function onPointerDown(e: PointerEvent) {
+      const stage = stageRef.value;
+      if (!stage) return;
+      const rect = stage.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+
+      const overUi =
+        e.target instanceof Element &&
+        Boolean(e.target.closest(".pixel-box, a, button, [role='button']"));
+      const lRect = lighthouseWrapRef.value?.getBoundingClientRect();
+      const clickedLighthouse =
+        !overUi &&
+        Boolean(lRect) &&
+        e.clientX >= lRect!.left &&
+        e.clientX <= lRect!.right &&
+        e.clientY >= lRect!.top &&
+        e.clientY <= lRect!.bottom;
+
+      if (clickedLighthouse) {
+        playClick(680);
+        pointerX = cx;
+        pointerY = cy;
+        pointerActive = true;
+
+        if (props.isNight) {
+          isHoveringLighthouse.value = !isHoveringLighthouse.value;
+          if (isHoveringLighthouse.value) {
+            spawnShootingStar(rect.width, rect.height);
+          }
+        } else {
+          isHoveringLighthouse.value = true;
+          isSquashing.value = true;
+          window.clearTimeout(squashTimer);
+          squashTimer = window.setTimeout(() => {
+            isSquashing.value = false;
+          }, 240);
+
+          window.clearTimeout(lighthouseClickTimer);
+          lighthouseClickTimer = window.setTimeout(() => {
+            isHoveringLighthouse.value = false;
+          }, 2400);
+
+          if (lRect) {
+            spawnSeagulls(
+              lRect.left - rect.left + lRect.width * 0.43,
+              lRect.top - rect.top + lRect.height * 0.16,
+            );
+          }
+        }
+        return;
+      }
+
+      if (!props.isNight || reducedMotion) return;
+      for (const f of fireflies) {
+        const dx = f.x - cx;
+        const dy = f.y - cy;
+        const dist = Math.max(12, Math.hypot(dx, dy));
+        if (dist < 180) {
+          const burst = ((180 - dist) / 180) * 140;
+          f.vx += (dx / dist) * burst;
+          f.vy += (dy / dist) * burst;
+        }
+      }
     }
 
     function onPointerLeave() {
       pointerActive = false;
+      pointerGrassX.value = -1;
     }
 
     let ro: ResizeObserver | null = null;
@@ -353,6 +558,7 @@ export default defineComponent({
       }
 
       window.addEventListener("pointermove", onPointerMove, { passive: true });
+      window.addEventListener("pointerdown", onPointerDown, { passive: true });
       window.addEventListener("pointerleave", onPointerLeave);
 
       if (!reducedMotion) {
@@ -363,6 +569,10 @@ export default defineComponent({
     watch(
       () => props.isNight,
       () => {
+        window.clearTimeout(lighthouseClickTimer);
+        window.clearTimeout(squashTimer);
+        isHoveringLighthouse.value = false;
+        isSquashing.value = false;
         if (reducedMotion && stageRef.value) {
           const rect = stageRef.value.getBoundingClientRect();
           drawCanvases(0, rect.width, rect.height);
@@ -373,7 +583,11 @@ export default defineComponent({
     onBeforeUnmount(() => {
       ro?.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerleave", onPointerLeave);
+      window.clearTimeout(lighthouseClickTimer);
+      window.clearTimeout(squashTimer);
+      isHoveringLighthouse.value = false;
       if (rafId) cancelAnimationFrame(rafId);
     });
 
@@ -480,15 +694,21 @@ export default defineComponent({
           {/* Layer 3: Crisp Pixel Lighthouse + Cottage */}
           <div
             ref={lighthouseWrapRef}
-            class="absolute bottom-[8%] right-[2%] w-[260px] sm:right-[6%] sm:w-[340px] lg:right-[9%] lg:w-[410px]"
+            class="absolute bottom-[8%] right-[2%] w-[260px] transition-transform duration-150 sm:right-[6%] sm:w-[340px] lg:right-[9%] lg:w-[410px]"
             style={{
-              transform: `translate3d(0, ${(-parallaxLighthouse).toFixed(1)}px, 0)`,
+              transform: `translate3d(0, ${(-parallaxLighthouse).toFixed(1)}px, 0)${
+                !props.isNight && isSquashing.value
+                  ? " scale(1.04, 0.96)"
+                  : ""
+              }`,
             }}
           >
             <div class="aspect-[128/112] w-full">
               <PixelLighthouseSprite
                 isNight={props.isNight}
                 flareIntensity={flareIntensity.value}
+                isHovered={isHoveringLighthouse.value}
+                flagFrame={flagFrame.value}
               />
             </div>
           </div>
@@ -503,6 +723,7 @@ export default defineComponent({
             <PixelGrassStrip
               isNight={props.isNight}
               swayFrame={swayFrame.value}
+              pointerGrassX={pointerGrassX.value}
             />
           </div>
 

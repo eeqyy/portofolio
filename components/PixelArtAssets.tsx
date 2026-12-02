@@ -9,6 +9,8 @@ export const PixelLighthouseSprite = defineComponent({
   props: {
     isNight: { type: Boolean, required: true },
     flareIntensity: { type: Number, default: 0 },
+    isHovered: { type: Boolean, default: false },
+    flagFrame: { type: Number, default: 0 },
   },
   setup(props) {
     return () => {
@@ -200,11 +202,52 @@ export const PixelLighthouseSprite = defineComponent({
             </>
           )}
 
-          {/* Lantern Dome & Spire */}
+          {/* Lantern Dome & Spire + Fluttering Pixel Flag */}
           <rect x="46" y="15" width="18" height="3" fill={roofMain} />
           <rect x="48" y="12" width="14" height="3" fill={roofMain} />
           <rect x="51" y="9" width="8" height="3" fill={roofShade} />
-          <rect x="54" y="5" width="2" height="4" fill={railColor} />
+          <rect x="54" y="3" width="2" height="6" fill={railColor} />
+          <rect
+            x="56"
+            y={props.flagFrame % 2 === 0 ? 3 : 4}
+            width="5"
+            height="2"
+            fill={roofMain}
+          />
+          <rect
+            x="61"
+            y={props.flagFrame % 2 === 0 ? 4 : 3}
+            width="2"
+            height="2"
+            fill="#ffd56b"
+          />
+
+          {/* Day-mode warm sunlight sparkles near tower windows on hover */}
+          {!props.isNight && props.isHovered && (
+            <>
+              <rect
+                x={props.flagFrame % 2 === 0 ? 49 : 50}
+                y="38"
+                width="2"
+                height="2"
+                fill="#fff9d6"
+              />
+              <rect
+                x={props.flagFrame % 2 === 0 ? 59 : 58}
+                y="57"
+                width="2"
+                height="2"
+                fill="#ffe79e"
+              />
+              <rect
+                x="67"
+                y={props.flagFrame % 2 === 0 ? 72 : 71}
+                width="2"
+                height="2"
+                fill="#fff9d6"
+              />
+            </>
+          )}
         </svg>
       );
     };
@@ -322,6 +365,7 @@ export const PixelGrassStrip = defineComponent({
   props: {
     isNight: { type: Boolean, required: true },
     swayFrame: { type: Number, default: 0 },
+    pointerGrassX: { type: Number, default: -1 },
   },
   setup(props) {
     return () => {
@@ -346,13 +390,26 @@ export const PixelGrassStrip = defineComponent({
             d="M0 24 H36 V20 H88 V26 H144 V22 H212 V26 H268 V21 H320 V40 H0 Z"
             fill="var(--hill-near)"
           />
-          {/* Animated integer-snapped grass tufts */}
+          {/* Animated integer-snapped grass tufts + cursor bend */}
           {blades.map((bx, i) => {
             const by = i % 2 === 0 ? 18 : 20;
+            let cursorBend = 0;
+            if (props.pointerGrassX >= 0) {
+              const dist = bx - props.pointerGrassX;
+              if (Math.abs(dist) < 28) {
+                cursorBend = dist >= 0 ? 2 : -2;
+              }
+            }
             return (
               <g key={bx}>
                 <rect x={bx} y={by} width="2" height="4" fill={mid} />
-                <rect x={bx + shift} y={by - 3} width="2" height="3" fill={tip} />
+                <rect
+                  x={bx + shift + cursorBend}
+                  y={by - 3 + (cursorBend !== 0 ? 1 : 0)}
+                  width="2"
+                  height="3"
+                  fill={tip}
+                />
               </g>
             );
           })}

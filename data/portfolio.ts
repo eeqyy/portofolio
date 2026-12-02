@@ -74,9 +74,9 @@ export const PROJECTS: ProjectCaseStudy[] = [
     category: "Web Competition Entry · IconFest UNSIL",
     image: "/projects/xoratech.jpg",
     problem:
-      "Siswa sering kesulitan mengetahui materi spesifik yang tertinggal (*learning gaps*) karena platform belajar umum hanya memberi skor akhir tanpa pemetaan.",
+      "Siswa sering kesulitan mengetahui materi spesifik yang tertinggal (learning gaps) karena platform belajar umum hanya memberi skor akhir tanpa pemetaan.",
     process:
-      "Merancang pengalaman belajar interaktif dengan visual yang terasa hidup, lalu memadukan alur evaluasi bertahap berbasis analisis *learning gaps* menggunakan Node.js dan Tailwind CSS.",
+      "Merancang pengalaman belajar interaktif dengan visual yang terasa hidup, lalu memadukan alur evaluasi bertahap berbasis analisis learning gaps menggunakan Node.js dan Tailwind CSS.",
     outcome:
       "Prototipe aplikasi web edukasi terstruktur untuk kompetisi IconFest UNSIL yang menonjolkan kejelasan alur belajar dan umpan balik personal.",
     stack: ["Tailwind CSS", "Node.js", "JavaScript"],

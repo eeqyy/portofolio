@@ -1,18 +1,20 @@
 # Rizki Dzulfikar Al-Qatiri — Portfolio
 
-Portofolio pribadi bergaya editorial dengan satu ilustrasi pesisir yang berubah
-dari siang ke malam tanpa menggeser komposisi. Pengunjung dapat mengganti
-suasana dan melihat sapuan cahaya mercusuar. Dibangun dengan Nuxt 3 (SSR) dan
-siap dideploy ke Vercel, Netlify, atau Node server.
+Portofolio pribadi bertema **Cozy Pixel Art** dengan dunia mercusuar pesisir
+yang berubah dari siang ke malam, lengkap dengan parallax berlapis, maskot
+interaktif **Eqy**, galeri proyek horizontal, dan efek suara retro Web Audio
+API. Dibangun dengan Nuxt 3 (SSR) + Vue TSX dan siap dideploy ke Vercel,
+Netlify, atau Node server.
 
 Live: [portofolio-bice-mu-50.vercel.app](https://portofolio-bice-mu-50.vercel.app)
 
 ## Tech stack
 
-- **Nuxt 3.21** + Vue 3.5 + TypeScript
+- **Nuxt 3.21** + Vue 3.5 (TSX) + TypeScript
 - **Tailwind CSS 3.4** (`@nuxtjs/tailwindcss`)
-- **CSS motion** untuk sapuan cahaya, kunang-kunang, dan cahaya jendela
-- **@nuxtjs/google-fonts** — Merriweather, Plus Jakarta Sans
+- **Canvas 2D & SVG Integer Grid (`crispEdges`)** untuk mercusuar, sorotan 360°, kunang-kunang, burung camar, dan awan interaktif
+- **Web Audio API** (`composables/useRetroAudio.ts`) untuk efek suara retro tanpa file eksternal
+- **@nuxtjs/google-fonts** — Pixelify Sans, Plus Jakarta Sans
 - **Nitro** — SSR node-server, Vercel, dan Netlify
 
 ## Menjalankan secara lokal
@@ -21,7 +23,6 @@ Node.js 22 LTS direkomendasikan (minimum 20).
 
 ```bash
 npm install
-cp .env.example .env
 npm run dev
 ```
 
@@ -133,27 +134,44 @@ jika desain hero berubah.
 ## Struktur proyek
 
 ```text
-assets/css/main.css      Token visual editorial, layout responsif, reduced motion
+assets/css/main.css              Token warna siang/malam, pixel-box, reduced motion
 components/
+  ChapterHero.tsx                Babak 01: dialog RPG pembuka & story beats
+  ChapterProjects.tsx            Babak 02: horizontal scroll studi kasus proyek
+  ChapterAbout.tsx               Babak 03: profil penjaga & visi Xora Tech
+  ChapterContact.tsx             Babak 04: footer & kanal sinyal/kontak
+  Navbar.tsx                     Navigasi, toggle siang/malam, & toggle SFX
+  PixelArtAssets.tsx             Sprite SVG integer-grid (mercusuar, awan, rumput)
+  PixelCursor.tsx                Kursor piksel kontekstual & trail partikel
+  PixelMascot.tsx                Maskot rubah Eqy dengan dialog & reaksi kursor
+  PixelScene.tsx                 Latar parallax, fisika awan, beam 360°, kunang-kunang
+  StoryProgress.tsx              Progress bar & penunjuk babak mengambang
+composables/
+  useRetroAudio.ts               Synthesizer SFX Web Audio API
+  useReveal.ts                   IntersectionObserver scroll reveal
+  useSceneInteraction.ts         Shared state interaksi kursor, langit, & mercusuar
+  useSmoothScroll.ts             Smooth scroll lerp (0.06) via requestAnimationFrame
+data/portfolio.ts                Data babak, studi kasus proyek, eksplorasi, & kontak
 layouts/default.vue
-pages/index.vue          hero siang/malam, about, projects, Xora, contact
-public/og-image.jpg
-public/lighthouse-coast.jpg
-public/profile-placeholder.svg
-nuxt.config.ts           modul, SEO/OG, runtimeConfig
+pages/index.tsx                  Halaman utama yang merangkai seluruh babak
+public/profile.jpg               Foto profil penjaga mercusuar
+public/og-image.jpg              Gambar pratinjau Open Graph
+nuxt.config.ts                   Modul, SEO/OG, JSON-LD, runtimeConfig
 vercel.json
 netlify.toml
 ```
 
 ## Catatan implementasi
 
-- Hero memakai satu ilustrasi di `public/lighthouse-coast.jpg`; filter warna,
-  langit malam, dan cahaya berubah tanpa mengganti geometri gambar.
-- Di mode malam, beam CSS berpusat di lampu mercusuar, sementara kunang-kunang
-  dan cahaya jendela memberi detail hangat pada bukit.
-- Area foto profil memakai `public/profile-placeholder.svg` sampai foto pribadi
-  tersedia; ganti aset dan path pada `pages/index.vue` untuk menampilkan foto.
-- `prefers-reduced-motion` menghentikan sapuan beam dan denyut kunang-kunang.
+- Seluruh ilustrasi piksel di `PixelArtAssets.tsx` memakai SVG integer-grid
+  dengan `shape-rendering="crispEdges"`, dipadukan dengan `<canvas>` ber-
+  `imageSmoothingEnabled = false`.
+- Saat Mode Siang, klik pada mercusuar memicu squash/stretch, bendera berkibar
+  lebih cepat, kilau jendela, dan burung camar piksel; saat Mode Malam, klik
+  mercusuar mengunci sorotan lampu ke arah kursor & memicu bintang jatuh, dan
+  ~40% kunang-kunang mengorbit kursor (serta menyebar saat diklik).
+- `prefers-reduced-motion` menonaktifkan animasi berat, smooth-scroll lerp,
+  dan custom pixel cursor secara otomatis.
 
 ## Kontak & sosial
 

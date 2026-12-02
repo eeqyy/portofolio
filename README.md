@@ -1,9 +1,9 @@
 # Rizki Dzulfikar Al-Qatiri — Portfolio
 
-Portofolio pribadi bergaya editorial dengan ilustrasi pesisir untuk suasana
-siang dan malam. Pengunjung dapat mengganti suasana dan melihat sapuan cahaya
-mercusuar. Dibangun dengan
-Nuxt 3 (SSR) dan siap dideploy ke Vercel, Netlify, atau Node server.
+Portofolio pribadi bergaya editorial dengan satu ilustrasi pesisir yang berubah
+dari siang ke malam tanpa menggeser komposisi. Pengunjung dapat mengganti
+suasana dan melihat sapuan cahaya mercusuar. Dibangun dengan Nuxt 3 (SSR) dan
+siap dideploy ke Vercel, Netlify, atau Node server.
 
 Live: [portofolio-bice-mu-50.vercel.app](https://portofolio-bice-mu-50.vercel.app)
 
@@ -11,7 +11,7 @@ Live: [portofolio-bice-mu-50.vercel.app](https://portofolio-bice-mu-50.vercel.ap
 
 - **Nuxt 3.21** + Vue 3.5 + TypeScript
 - **Tailwind CSS 3.4** (`@nuxtjs/tailwindcss`)
-- **TresJS 4** + Three.js untuk sapuan cahaya mercusuar
+- **CSS motion** untuk sapuan cahaya, kunang-kunang, dan cahaya jendela
 - **@nuxtjs/google-fonts** — Merriweather, Plus Jakarta Sans
 - **Nitro** — SSR node-server, Vercel, dan Netlify
 
@@ -135,12 +135,10 @@ jika desain hero berubah.
 ```text
 assets/css/main.css      Token visual editorial, layout responsif, reduced motion
 components/
-  BeaconSweep.vue        berkas cahaya lembut yang berputar pada sumbu Y
 layouts/default.vue
 pages/index.vue          hero siang/malam, about, projects, Xora, contact
 public/og-image.jpg
 public/lighthouse-coast.jpg
-public/lighthouse-night.jpg
 public/profile-placeholder.svg
 nuxt.config.ts           modul, SEO/OG, runtimeConfig
 vercel.json
@@ -149,13 +147,13 @@ netlify.toml
 
 ## Catatan implementasi
 
-- Hero memakai ilustrasi siang dan malam di `public/`; kedua gambar crossfade
-  selama 2,4 detik saat mode diganti.
-- Di mode malam, cahaya Three.js berputar pada sumbu Y mercusuar; awan 3D,
-  kunang-kunang 3D, dan parallax pointer tidak dipakai.
+- Hero memakai satu ilustrasi di `public/lighthouse-coast.jpg`; filter warna,
+  langit malam, dan cahaya berubah tanpa mengganti geometri gambar.
+- Di mode malam, beam CSS berpusat di lampu mercusuar, sementara kunang-kunang
+  dan cahaya jendela memberi detail hangat pada bukit.
 - Area foto profil memakai `public/profile-placeholder.svg` sampai foto pribadi
   tersedia; ganti aset dan path pada `pages/index.vue` untuk menampilkan foto.
-- `prefers-reduced-motion` mengurangi transisi dan animasi cahaya.
+- `prefers-reduced-motion` menghentikan sapuan beam dan denyut kunang-kunang.
 
 ## Kontak & sosial
 

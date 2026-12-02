@@ -7,7 +7,7 @@ const title =
   "Rizki Dzulfikar Al-Qatiri — Full-Stack Developer & Design Enthusiast";
 
 const description =
-  "Portofolio Rizki Dzulfikar (Eki), full-stack developer dari Garut. Jelajahi karya, eksperimen web interaktif, dan visi Xora Tech.";
+  "Portofolio interaktif bergaya Cozy Pixel Art milik Rizki Dzulfikar (Eki), full-stack developer dari Garut. Jelajahi kisah mercusuar, studi kasus karya, dan visi Xora Tech.";
 
 const ogImage = `${siteUrl}/og-image.jpg`;
 const ogImageAlt =
@@ -18,12 +18,7 @@ export default defineNuxtConfig({
   ssr: true,
   devtools: { enabled: true },
 
-  modules: [
-    "@nuxtjs/tailwindcss",
-    "@nuxtjs/google-fonts",
-    "@tresjs/nuxt",
-    "@vueuse/motion/nuxt",
-  ],
+  modules: ["@nuxtjs/tailwindcss", "@nuxtjs/google-fonts"],
 
   css: ["~/assets/css/main.css"],
 
@@ -40,16 +35,12 @@ export default defineNuxtConfig({
 
   googleFonts: {
     families: {
-      Merriweather: [400, 700],
+      "Pixelify Sans": [400, 500, 600, 700],
       "Plus Jakarta Sans": [400, 500, 600, 700],
     },
     display: "swap",
     download: true,
     preconnect: true,
-  },
-
-  tres: {
-    devtools: true,
   },
 
   app: {
@@ -64,7 +55,7 @@ export default defineNuxtConfig({
         { name: "description", content: description },
         { name: "author", content: "Rizki Dzulfikar Al-Qatiri" },
         { name: "robots", content: "index, follow" },
-        { name: "theme-color", content: "#f8faf9" },
+        { name: "theme-color", content: "#cfe8f2" },
 
         { property: "og:type", content: "website" },
         { property: "og:site_name", content: "Rizki Dzulfikar — Portfolio" },
@@ -117,7 +108,7 @@ export default defineNuxtConfig({
             },
             knowsAbout: [
               "Full-Stack Development",
-              "3D Web",
+              "Interactive Web",
               "UI/UX Design",
               "AI Innovations",
             ],

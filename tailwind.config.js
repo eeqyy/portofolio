@@ -3,23 +3,16 @@ export default {
   content: [
     "./app.vue",
     "./error.vue",
-    "./components/**/*.{vue,js,ts}",
-    "./layouts/**/*.vue",
-    "./pages/**/*.vue",
-    "./composables/**/*.{js,ts}",
-    "./plugins/**/*.{js,ts}",
+    "./components/**/*.{vue,js,ts,tsx}",
+    "./layouts/**/*.{vue,tsx}",
+    "./pages/**/*.{vue,tsx}",
+    "./composables/**/*.{js,ts,tsx}",
+    "./plugins/**/*.{js,ts,tsx}",
   ],
   theme: {
     extend: {
-      colors: {
-        sky: "#cfe7f1",
-        "sky-ink": "#263c4a",
-        "sky-muted": "#627784",
-        "sky-accent": "#5b9fbd",
-      },
       fontFamily: {
-        display: ["Merriweather", "Georgia", "serif"],
-        accent: ["Merriweather", "Georgia", "serif"],
+        pixel: ['"Pixelify Sans"', "monospace"],
         sans: [
           '"Plus Jakarta Sans"',
           "ui-sans-serif",

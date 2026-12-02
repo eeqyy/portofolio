@@ -78,11 +78,11 @@ export default defineComponent({
         }`}
       >
         <div
-          class={`flex min-h-[calc(100svh-96px)] flex-col justify-end pb-14 pt-8 md:justify-center ${
+          class={`flex min-h-[calc(100svh-88px)] flex-col justify-start pb-28 pt-6 md:justify-center md:pb-12 md:pt-8 ${
             props.reducedMotion ? "" : "md:sticky md:top-16 md:min-h-[82vh]"
           }`}
         >
-          <div class="max-w-[610px]">
+          <div class="w-full md:max-w-[540px] lg:max-w-[590px]">
             {/* Chapter tag */}
             <div class="mb-4 inline-flex items-center gap-2 border-2 border-[var(--border-pixel)] bg-[var(--surface)] px-3 py-1 font-pixel text-xs font-semibold uppercase tracking-wider text-[var(--muted)] shadow-[2px_2px_0_0_var(--shadow-pixel)]">
               <span class="inline-block h-2 w-2 bg-[var(--accent)]" />

@@ -29,9 +29,9 @@ export default defineComponent({
             />
           </div>
 
-          {/* Floating chapter tracker on wide screens */}
+          {/* Floating chapter tracker on wide screens (avoids colliding with 1120px content) */}
           <aside
-            class="fixed right-5 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-end gap-2.5 xl:flex"
+            class="fixed right-5 top-1/2 z-30 hidden -translate-y-1/2 flex-col items-end gap-2.5 min-[1380px]:flex"
             aria-label="Penunjuk babak"
           >
             <div class="pixel-box px-2.5 py-1.5 font-pixel text-xs text-[var(--muted)]">

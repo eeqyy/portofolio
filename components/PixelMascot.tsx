@@ -41,7 +41,12 @@ export default defineComponent({
   },
   setup(props) {
     const { playChime } = useRetroAudio();
-    const { isHoveringLighthouse, isPlayingWithSky } = useSceneInteraction();
+    const {
+      isHoveringLighthouse,
+      isPlayingWithSky,
+      activeProjectIndex,
+      scrollDirection,
+    } = useSceneInteraction();
 
     const mascotRef = ref<HTMLButtonElement | null>(null);
     const isHovered = ref(false);
@@ -59,7 +64,9 @@ export default defineComponent({
     let particleSeed = 1;
     let reducedMotion = false;
 
-    const isPointing = computed(() => props.activeChapter === "babak-2");
+    const isPointing = computed(
+      () => props.activeChapter === "babak-2" && !props.isScrolling,
+    );
     const isDrowsy = computed(
       () =>
         props.isNight &&
@@ -179,10 +186,14 @@ export default defineComponent({
       const horizontalSlide = reducedMotion
         ? 0
         : Math.round((props.progress / 100) * 28);
+      const facingScaleX =
+        props.activeChapter === "babak-2" && props.isScrolling
+          ? scrollDirection.value
+          : 1;
 
       return (
         <div
-          class="fixed bottom-4 left-4 z-40 flex flex-col items-start gap-2 sm:bottom-6 sm:left-6"
+          class="fixed bottom-3 left-3 z-40 flex flex-col items-start gap-2 sm:bottom-5 sm:left-5"
           style={{
             transform: `translate3d(${horizontalSlide}px, 0, 0)`,
             transition: "transform 160ms linear",
@@ -274,7 +285,8 @@ export default defineComponent({
             {/* 32x32 Integer Pixel Grid Fox Mascot */}
             <svg
               viewBox="0 0 32 32"
-              class="pixel-art h-12 w-12 shrink-0 sm:h-14 sm:w-14"
+              class="pixel-art h-12 w-12 shrink-0 transition-transform duration-150 sm:h-14 sm:w-14"
+              style={{ transform: `scaleX(${facingScaleX})` }}
               shape-rendering="crispEdges"
               aria-hidden="true"
             >
@@ -338,8 +350,8 @@ export default defineComponent({
               {/* Waving / Pointing Paw / Night Lantern */}
               {isPointing.value ? (
                 <>
-                  <rect x="21" y={19 + bobY} width="5" height="2" fill="#e37c52" />
-                  <rect x="25" y={18 + bobY} width="2" height="2" fill="#ffd56b" />
+                  <rect x="21" y={16 + bobY} width="2" height="5" fill="#e37c52" />
+                  <rect x="21" y={13 + bobY} width="3" height="3" fill="#ffd56b" />
                 </>
               ) : waveUp ? (
                 <rect x="21" y={15 + bobY} width="3" height="4" fill="#e37c52" />
@@ -370,9 +382,13 @@ export default defineComponent({
               </div>
               <div class="mt-1 font-pixel text-[10px] leading-none text-[var(--muted)]">
                 {props.isScrolling
-                  ? "Berjalan..."
+                  ? props.activeChapter === "babak-2"
+                    ? scrollDirection.value > 0
+                      ? "Berlari →"
+                      : "← Berlari"
+                    : "Berjalan..."
                   : isPointing.value
-                    ? "Cek karya →"
+                    ? `Karya #0${activeProjectIndex.value + 1} ↑`
                     : "Klik aku!"}
               </div>
             </div>

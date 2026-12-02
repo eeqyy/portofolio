@@ -11,7 +11,7 @@ export default defineComponent({
       <footer
         id="babak-4"
         aria-labelledby="contact-title"
-        class="relative mx-auto max-w-[1120px] px-4 pb-24 pt-12 sm:px-6 sm:pb-28 sm:pt-16"
+        class="relative mx-auto max-w-[1120px] px-4 pb-28 pt-16 sm:px-6 sm:pb-32 sm:pt-20"
       >
         <div
           data-reveal

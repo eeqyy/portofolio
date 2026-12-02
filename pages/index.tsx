@@ -10,6 +10,7 @@ import PixelMascot from "~/components/PixelMascot";
 import PixelScene from "~/components/PixelScene";
 import StoryProgress from "~/components/StoryProgress";
 import { useScrollReveal } from "~/composables/useReveal";
+import { useSceneInteraction } from "~/composables/useSceneInteraction";
 import { useSmoothScroll } from "~/composables/useSmoothScroll";
 import { CHAPTERS } from "~/data/portfolio";
 
@@ -20,7 +21,8 @@ export default defineComponent({
     const activeChapter = ref(CHAPTERS[0].id);
 
     const { rootRef } = useScrollReveal();
-    const { smoothY, progress, isScrolling, reducedMotion } = useSmoothScroll();
+    const { smoothY, velocity, progress, isScrolling, reducedMotion } = useSmoothScroll();
+    const { scrollDirection } = useSceneInteraction();
 
     useHead({
       meta: [
@@ -55,6 +57,11 @@ export default defineComponent({
 
     watch(smoothY, (y) => {
       updateActiveChapter(y);
+    });
+
+    watch(velocity, (v) => {
+      if (v > 0.35) scrollDirection.value = 1;
+      else if (v < -0.35) scrollDirection.value = -1;
     });
 
     onMounted(() => {
@@ -103,6 +110,7 @@ export default defineComponent({
             />
             <ChapterProjects
               smoothY={smoothY.value}
+              velocity={velocity.value}
               reducedMotion={reducedMotion.value}
             />
             <ChapterAbout isNight={isNight.value} />

@@ -77,7 +77,7 @@ export default defineComponent({
     const flagFrame = ref(0);
     const pointerGrassX = ref(-1);
     const isSquashing = ref(false);
-    const { isHoveringLighthouse } = useSceneInteraction();
+    const { isHoveringLighthouse, projectTrackOffset } = useSceneInteraction();
     const { playClick } = useRetroAudio();
 
     const clouds: CloudState[] = [
@@ -443,7 +443,10 @@ export default defineComponent({
           c.offsetY += c.vy * dt;
 
           const parallaxY = props.smoothY * c.depth;
-          el.style.transform = `translate3d(${(c.driftX + c.offsetX).toFixed(1)}px, ${(c.offsetY - parallaxY).toFixed(1)}px, 0)`;
+          const trackParallaxX = reducedMotion
+            ? 0
+            : projectTrackOffset.value * (c.depth * 0.28);
+          el.style.transform = `translate3d(${(c.driftX + c.offsetX - trackParallaxX).toFixed(1)}px, ${(c.offsetY - parallaxY).toFixed(1)}px, 0)`;
         }
 
         drawCanvases(dt, rect.width, rect.height);
@@ -621,7 +624,7 @@ export default defineComponent({
           <div
             class="absolute right-[18%] top-[12%] h-14 w-14 sm:h-16 sm:w-16"
             style={{
-              transform: `translate3d(0, ${(-Math.min(props.smoothY * 0.05, 42)).toFixed(1)}px, 0)`,
+              transform: `translate3d(${(-Math.min(projectTrackOffset.value * 0.03, 45)).toFixed(1)}px, ${(-Math.min(props.smoothY * 0.05, 42)).toFixed(1)}px, 0)`,
             }}
           >
             <PixelCelestialSprite isNight={props.isNight} />

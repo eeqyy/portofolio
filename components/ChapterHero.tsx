@@ -1,4 +1,4 @@
-import { computed, defineComponent, onBeforeUnmount, ref } from "vue";
+import { computed, defineComponent, ref, watch } from "vue";
 import { useRetroAudio } from "~/composables/useRetroAudio";
 
 const STORY_BEATS = [
@@ -36,7 +36,6 @@ export default defineComponent({
     const sectionRef = ref<HTMLElement | null>(null);
     const manualBeat = ref<number | null>(null);
     const { playClick } = useRetroAudio();
-    let beatTimer = 0;
 
     const scrollBeat = computed(() => {
       if (props.reducedMotion || !sectionRef.value) return 0;
@@ -49,6 +48,11 @@ export default defineComponent({
       return 2;
     });
 
+    // Resume scroll-driven beats naturally when user scrolls to a new beat
+    watch(scrollBeat, () => {
+      manualBeat.value = null;
+    });
+
     const activeBeatIndex = computed(() =>
       manualBeat.value !== null ? manualBeat.value : scrollBeat.value,
     );
@@ -58,15 +62,7 @@ export default defineComponent({
     function selectBeat(index: number) {
       playClick(600);
       manualBeat.value = index;
-      window.clearTimeout(beatTimer);
-      beatTimer = window.setTimeout(() => {
-        manualBeat.value = null;
-      }, 3600);
     }
-
-    onBeforeUnmount(() => {
-      window.clearTimeout(beatTimer);
-    });
 
     return () => (
       <section
@@ -74,7 +70,7 @@ export default defineComponent({
         id="babak-1"
         aria-labelledby="hero-title"
         class={`relative mx-auto max-w-[1120px] px-4 sm:px-6 ${
-          props.reducedMotion ? "py-14" : "md:h-[210vh]"
+          props.reducedMotion ? "py-14" : "md:h-[165vh]"
         }`}
       >
         <div

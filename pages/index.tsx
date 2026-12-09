@@ -33,8 +33,14 @@ export default defineComponent({
       ],
     });
 
+    function syncSkyDom(night: boolean) {
+      if (!import.meta.client) return;
+      document.documentElement.classList.toggle("is-night", night);
+    }
+
     function toggleSky() {
       isNight.value = !isNight.value;
+      syncSkyDom(isNight.value);
       try {
         localStorage.setItem("eki-sky-mode", isNight.value ? "night" : "day");
       } catch {
@@ -67,10 +73,13 @@ export default defineComponent({
     onMounted(() => {
       try {
         const saved = localStorage.getItem("eki-sky-mode");
-        if (saved === "night") isNight.value = true;
+        if (saved === "night") {
+          isNight.value = true;
+        }
       } catch {
         // Ignore storage errors
       }
+      syncSkyDom(isNight.value);
       updateActiveChapter(window.scrollY || 0);
     });
 
@@ -110,7 +119,7 @@ export default defineComponent({
             />
             <ChapterProjects
               smoothY={smoothY.value}
-              velocity={velocity.value}
+              activeChapter={activeChapter.value}
               reducedMotion={reducedMotion.value}
             />
             <ChapterAbout isNight={isNight.value} />

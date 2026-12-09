@@ -78,6 +78,11 @@ export default defineNuxtConfig({
       ],
       script: [
         {
+          key: "sky-mode-init",
+          innerHTML:
+            'try{if(localStorage.getItem("eki-sky-mode")==="night"){document.documentElement.classList.add("is-night")}}catch(e){}',
+        },
+        {
           type: "application/ld+json",
           key: "person-jsonld",
           innerHTML: JSON.stringify({

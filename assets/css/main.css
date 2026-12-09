@@ -20,6 +20,15 @@ body {
   overflow-x: clip;
 }
 
+html.is-night {
+  color-scheme: dark;
+}
+
+html.is-night body {
+  background: #18172b;
+  color: #f6efe2;
+}
+
 .pixel-world {
   --page: #f5efe0;
   --page-alt: #ede4cf;
@@ -51,6 +60,7 @@ body {
   transition: color 700ms ease, background-color 700ms ease;
 }
 
+html.is-night .pixel-world,
 .pixel-world.is-night {
   color-scheme: dark;
   --page: #18172b;
@@ -89,8 +99,7 @@ body {
 
 /* Tactile cozy pixel box & stepped border */
 .pixel-box {
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  backdrop-filter: blur(6px);
+  background: var(--surface);
   border: 3px solid var(--border-pixel);
   box-shadow:
     4px 4px 0 0 var(--shadow-pixel),
@@ -98,8 +107,7 @@ body {
   transition:
     background-color 700ms ease,
     border-color 700ms ease,
-    box-shadow 220ms ease,
-    transform 220ms ease;
+    box-shadow 220ms ease;
 }
 
 .pixel-card-active {
@@ -110,10 +118,19 @@ body {
     inset 0 0 0 2px rgba(255, 255, 255, 0.35) !important;
 }
 
+html.is-night .pixel-box,
 .is-night .pixel-box {
   box-shadow:
     4px 4px 0 0 var(--shadow-pixel),
     inset 0 0 0 2px rgba(255, 255, 255, 0.05);
+}
+
+.pixel-card-interactive {
+  transition:
+    background-color 700ms ease,
+    border-color 700ms ease,
+    box-shadow 220ms ease,
+    transform 220ms ease;
 }
 
 .pixel-card-interactive:hover {

@@ -54,7 +54,10 @@ export default defineComponent({
                   <img
                     src="/profile.jpg"
                     alt="Foto profil Rizki Dzulfikar Al-Qatiri (Eki)"
+                    width={732}
+                    height={1000}
                     loading="lazy"
+                    decoding="async"
                     class="aspect-[4/5] w-full object-cover object-top transition-transform duration-500 hover:scale-[1.03]"
                   />
 

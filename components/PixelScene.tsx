@@ -69,14 +69,14 @@ export default defineComponent({
     const stageRef = ref<HTMLElement | null>(null);
     const backCanvasRef = ref<HTMLCanvasElement | null>(null);
     const frontCanvasRef = ref<HTMLCanvasElement | null>(null);
-    const lighthouseWrapRef = ref<HTMLDivElement | null>(null);
+    const lighthouseWrapRef = ref<HTMLButtonElement | null>(null);
     const cloudRefs = ref<(HTMLDivElement | null)[]>([]);
 
-    const flareIntensity = ref(0);
     const swayFrame = ref(0);
     const flagFrame = ref(0);
     const pointerGrassX = ref(-1);
     const isSquashing = ref(false);
+    const isLighthouseHovered = ref(false);
     const { isHoveringLighthouse, projectTrackOffset } = useSceneInteraction();
     const { playClick } = useRetroAudio();
 
@@ -99,6 +99,14 @@ export default defineComponent({
     let flagTimer = 0;
     let lighthouseClickTimer = 0;
     let squashTimer = 0;
+
+    // Cached layout metrics (avoids getBoundingClientRect() inside 60fps loop)
+    let stageWidth = 1200;
+    let stageHeight = 800;
+    let lhBaseLeft = 900;
+    let lhBaseTop = 440;
+    let lhWidth = 340;
+    let lhHeight = 297;
 
     const fireflies: Firefly[] = [];
     const stars: Star[] = [];
@@ -147,14 +155,53 @@ export default defineComponent({
       }
     }
 
-    function resizeCanvases() {
+    function measureLayout() {
       const stage = stageRef.value;
       if (!stage) return;
       const rect = stage.getBoundingClientRect();
-      syncCanvasSize(backCanvasRef.value, rect.width, rect.height);
-      syncCanvasSize(frontCanvasRef.value, rect.width, rect.height);
-      seedParticles(rect.width, rect.height);
-      if (reducedMotion) drawCanvases(0, rect.width, rect.height);
+      stageWidth = rect.width;
+      stageHeight = rect.height;
+
+      if (lighthouseWrapRef.value) {
+        const lRect = lighthouseWrapRef.value.getBoundingClientRect();
+        const currentParallax = reducedMotion
+          ? 0
+          : Math.min(props.smoothY * 0.12, 95);
+        lhBaseLeft = lRect.left - rect.left;
+        lhBaseTop = lRect.top - rect.top + currentParallax;
+        lhWidth = lRect.width;
+        lhHeight = lRect.height;
+      }
+    }
+
+    function resizeCanvases() {
+      const stage = stageRef.value;
+      if (!stage) return;
+      measureLayout();
+      syncCanvasSize(backCanvasRef.value, stageWidth, stageHeight);
+      syncCanvasSize(frontCanvasRef.value, stageWidth, stageHeight);
+      seedParticles(stageWidth, stageHeight);
+      if (reducedMotion) drawCanvases(0, stageWidth, stageHeight);
+    }
+
+    function drawPixelFlare(
+      ctx: CanvasRenderingContext2D,
+      originX: number,
+      originY: number,
+      intensity: number,
+    ) {
+      if (intensity <= 0.18) return;
+      const unit = Math.max(2, Math.round(lhWidth / 64));
+      const cx = Math.round(originX / unit) * unit;
+      const cy = Math.round(originY / unit) * unit;
+
+      ctx.fillStyle = `rgba(255, 249, 214, ${Math.min(0.95, intensity).toFixed(2)})`;
+      ctx.fillRect(cx - unit * 3, cy - unit * 2, unit * 6, unit * 4);
+
+      const rayAlpha = Math.min(0.85, intensity * 0.85).toFixed(2);
+      ctx.fillStyle = `rgba(255, 246, 184, ${rayAlpha})`;
+      ctx.fillRect(cx - Math.floor(unit / 2), cy - unit * 5, unit, unit * 10);
+      ctx.fillRect(cx - unit * 6, cy - Math.floor(unit / 2), unit * 12, unit);
     }
 
     /**
@@ -237,16 +284,12 @@ export default defineComponent({
       backCtx.clearRect(0, 0, width, height);
       frontCtx.clearRect(0, 0, width, height);
 
-      // Compute exact lantern room screen position from lighthouse wrapper
-      let lanternX = width * 0.8;
-      let lanternY = height * 0.6;
-      if (lighthouseWrapRef.value && stageRef.value) {
-        const lRect = lighthouseWrapRef.value.getBoundingClientRect();
-        const sRect = stageRef.value.getBoundingClientRect();
-        // Lantern room sits at x ~ 43% (55/128), y ~ 20% (22.5/112)
-        lanternX = lRect.left - sRect.left + lRect.width * 0.43;
-        lanternY = lRect.top - sRect.top + lRect.height * 0.2;
-      }
+      // Compute lantern room screen position from cached layout + current parallax
+      const currentParallax = reducedMotion
+        ? 0
+        : Math.min(props.smoothY * 0.12, 95);
+      const lanternX = lhBaseLeft + lhWidth * 0.43;
+      const lanternY = lhBaseTop - currentParallax + lhHeight * 0.2;
 
       if (props.isNight) {
         // 1) Crisp twinkling pixel stars on back canvas
@@ -257,7 +300,7 @@ export default defineComponent({
           backCtx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
         }
 
-        // Pixel shooting stars triggered when hovering lighthouse at night
+        // Pixel shooting stars triggered when interacting with lighthouse at night
         for (let i = shootingStars.length - 1; i >= 0; i--) {
           const st = shootingStars[i];
           if (!reducedMotion) {
@@ -278,16 +321,17 @@ export default defineComponent({
           backCtx.fillRect(sx + 12, sy - 4, 4, 2);
         }
 
-        // 2) 360-degree rotating beacon, or cursor-locked tracking when hovering lighthouse
+        // 2) 360-degree rotating beacon, or cursor-locked tracking when activated
         let cosA = 0;
         let sinA = 0;
+        let flare = 0;
         if (isHoveringLighthouse.value && pointerActive && !reducedMotion) {
           const dx = pointerX - lanternX;
           const dy = pointerY - lanternY;
           const dist = Math.max(1, Math.hypot(dx, dy));
           cosA = dx / dist;
           sinA = Math.max(0.25, Math.min(1, 0.5 + (dy / dist) * 0.5));
-          flareIntensity.value = 0.92;
+          flare = 0.92;
         } else {
           if (!reducedMotion) {
             beamAngle = (beamAngle + dt * 0.72) % (Math.PI * 2);
@@ -295,15 +339,16 @@ export default defineComponent({
           cosA = Math.cos(beamAngle);
           sinA = Math.sin(beamAngle);
           const forwardFocus = Math.max(0, sinA) * (1 - Math.abs(cosA) * 0.65);
-          flareIntensity.value = Number(Math.pow(forwardFocus, 1.5).toFixed(2));
+          flare = Math.pow(forwardFocus, 1.5);
         }
 
         if (sinA < 0) {
           // Pointing behind the tower -> draw dimmed on back canvas
           drawPixelBeam(backCtx, lanternX, lanternY, cosA, sinA, width, false);
         } else {
-          // Pointing sideways or forward -> draw on front canvas
+          // Pointing sideways or forward -> draw on front canvas + pixel starburst flare
           drawPixelBeam(frontCtx, lanternX, lanternY, cosA, sinA, width, true);
+          drawPixelFlare(frontCtx, lanternX, lanternY, flare);
         }
 
         // 3) Organic pixel fireflies on front canvas (~40% steer & orbit around cursor)
@@ -345,7 +390,6 @@ export default defineComponent({
           frontCtx.fillRect(px, py, f.size, f.size);
         }
       } else {
-        flareIntensity.value = 0;
         // Day mode: gentle warm sunlit pollen motes
         for (let i = 0; i < Math.min(14, fireflies.length); i++) {
           const f = fireflies[i];
@@ -404,10 +448,7 @@ export default defineComponent({
         flagFrame.value = (flagFrame.value + 1) % 2;
       }
 
-      const stage = stageRef.value;
-      if (stage) {
-        const rect = stage.getBoundingClientRect();
-
+      if (stageWidth > 0 && stageHeight > 0) {
         for (let i = 0; i < clouds.length; i++) {
           const c = clouds[i];
           const el = cloudRefs.value[i];
@@ -415,13 +456,13 @@ export default defineComponent({
 
           if (!reducedMotion) {
             c.driftX += c.speed * dt * 12;
-            if (c.driftX > rect.width + c.width) {
-              c.driftX = -((c.baseX / 100) * rect.width + c.width);
+            if (c.driftX > stageWidth + c.width) {
+              c.driftX = -((c.baseX / 100) * stageWidth + c.width);
             }
           }
 
-          const cx = (c.baseX / 100) * rect.width + c.driftX + c.width * 0.5;
-          const cy = (c.baseY / 100) * rect.height + 24;
+          const cx = (c.baseX / 100) * stageWidth + c.driftX + c.width * 0.5;
+          const cy = (c.baseY / 100) * stageHeight + 24;
 
           if (pointerActive && !reducedMotion) {
             const dx = cx + c.offsetX - pointerX;
@@ -449,7 +490,7 @@ export default defineComponent({
           el.style.transform = `translate3d(${(c.driftX + c.offsetX - trackParallaxX).toFixed(1)}px, ${(c.offsetY - parallaxY).toFixed(1)}px, 0)`;
         }
 
-        drawCanvases(dt, rect.width, rect.height);
+        drawCanvases(dt, stageWidth, stageHeight);
       }
 
       if (!reducedMotion) {
@@ -457,75 +498,95 @@ export default defineComponent({
       }
     }
 
+    function activateLighthouse() {
+      playClick(680);
+      const currentParallax = reducedMotion
+        ? 0
+        : Math.min(props.smoothY * 0.12, 95);
+
+      if (props.isNight) {
+        isHoveringLighthouse.value = !isHoveringLighthouse.value;
+        if (isHoveringLighthouse.value) {
+          spawnShootingStar(stageWidth, stageHeight);
+        }
+      } else {
+        isHoveringLighthouse.value = true;
+        isSquashing.value = true;
+        window.clearTimeout(squashTimer);
+        squashTimer = window.setTimeout(() => {
+          isSquashing.value = false;
+        }, 240);
+
+        window.clearTimeout(lighthouseClickTimer);
+        lighthouseClickTimer = window.setTimeout(() => {
+          isHoveringLighthouse.value = false;
+        }, 2400);
+
+        spawnSeagulls(
+          lhBaseLeft + lhWidth * 0.43,
+          lhBaseTop - currentParallax + lhHeight * 0.16,
+        );
+      }
+    }
+
+    function isPointInLighthouse(px: number, py: number): boolean {
+      const currentParallax = reducedMotion
+        ? 0
+        : Math.min(props.smoothY * 0.12, 95);
+      const top = lhBaseTop - currentParallax;
+      return (
+        px >= lhBaseLeft &&
+        px <= lhBaseLeft + lhWidth &&
+        py >= top &&
+        py <= top + lhHeight
+      );
+    }
+
     function onPointerMove(e: PointerEvent) {
-      const stage = stageRef.value;
-      if (!stage) return;
-      const rect = stage.getBoundingClientRect();
-      pointerX = e.clientX - rect.left;
-      pointerY = e.clientY - rect.top;
+      pointerX = e.clientX;
+      pointerY = e.clientY;
       pointerActive =
         pointerX >= 0 &&
-        pointerX <= rect.width &&
+        pointerX <= stageWidth &&
         pointerY >= 0 &&
-        pointerY <= rect.height;
+        pointerY <= stageHeight;
 
-      if (pointerActive && pointerY > rect.height * 0.72) {
-        pointerGrassX.value = Math.round((pointerX / Math.max(1, rect.width)) * 320);
+      const overUi =
+        e.target instanceof Element &&
+        Boolean(e.target.closest(".pixel-box, a, button, [role='button']")) &&
+        e.target !== lighthouseWrapRef.value &&
+        !lighthouseWrapRef.value?.contains(e.target);
+
+      isLighthouseHovered.value =
+        pointerActive && !overUi && isPointInLighthouse(pointerX, pointerY);
+
+      if (pointerActive && pointerY > stageHeight * 0.72) {
+        pointerGrassX.value = Math.round((pointerX / Math.max(1, stageWidth)) * 320);
       } else {
         pointerGrassX.value = -1;
       }
     }
 
     function onPointerDown(e: PointerEvent) {
-      const stage = stageRef.value;
-      if (!stage) return;
-      const rect = stage.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
+      const cx = e.clientX;
+      const cy = e.clientY;
+
+      const clickedOwnButton =
+        e.target instanceof Element &&
+        (e.target === lighthouseWrapRef.value ||
+          Boolean(lighthouseWrapRef.value?.contains(e.target)));
+      if (clickedOwnButton) return; // Handled by button onClick
 
       const overUi =
         e.target instanceof Element &&
         Boolean(e.target.closest(".pixel-box, a, button, [role='button']"));
-      const lRect = lighthouseWrapRef.value?.getBoundingClientRect();
-      const clickedLighthouse =
-        !overUi &&
-        Boolean(lRect) &&
-        e.clientX >= lRect!.left &&
-        e.clientX <= lRect!.right &&
-        e.clientY >= lRect!.top &&
-        e.clientY <= lRect!.bottom;
+      if (overUi) return;
 
-      if (clickedLighthouse) {
-        playClick(680);
+      if (isPointInLighthouse(cx, cy)) {
         pointerX = cx;
         pointerY = cy;
         pointerActive = true;
-
-        if (props.isNight) {
-          isHoveringLighthouse.value = !isHoveringLighthouse.value;
-          if (isHoveringLighthouse.value) {
-            spawnShootingStar(rect.width, rect.height);
-          }
-        } else {
-          isHoveringLighthouse.value = true;
-          isSquashing.value = true;
-          window.clearTimeout(squashTimer);
-          squashTimer = window.setTimeout(() => {
-            isSquashing.value = false;
-          }, 240);
-
-          window.clearTimeout(lighthouseClickTimer);
-          lighthouseClickTimer = window.setTimeout(() => {
-            isHoveringLighthouse.value = false;
-          }, 2400);
-
-          if (lRect) {
-            spawnSeagulls(
-              lRect.left - rect.left + lRect.width * 0.43,
-              lRect.top - rect.top + lRect.height * 0.16,
-            );
-          }
-        }
+        activateLighthouse();
         return;
       }
 
@@ -545,6 +606,7 @@ export default defineComponent({
     function onPointerLeave() {
       pointerActive = false;
       pointerGrassX.value = -1;
+      isLighthouseHovered.value = false;
     }
 
     let ro: ResizeObserver | null = null;
@@ -576,9 +638,8 @@ export default defineComponent({
         window.clearTimeout(squashTimer);
         isHoveringLighthouse.value = false;
         isSquashing.value = false;
-        if (reducedMotion && stageRef.value) {
-          const rect = stageRef.value.getBoundingClientRect();
-          drawCanvases(0, rect.width, rect.height);
+        if (reducedMotion && stageWidth > 0 && stageHeight > 0) {
+          drawCanvases(0, stageWidth, stageHeight);
         }
       },
     );
@@ -609,19 +670,20 @@ export default defineComponent({
         <div
           ref={stageRef}
           class="pointer-events-none fixed inset-0 z-0 overflow-hidden"
-          aria-hidden="true"
         >
           {/* Layer 0: Warm Day / Purplish Night Sky */}
-          <div class="sky-backdrop absolute inset-0" />
+          <div class="sky-backdrop absolute inset-0" aria-hidden="true" />
 
           {/* Back Canvas: Twinkling Stars + Back-facing Lighthouse Beam */}
           <canvas
             ref={backCanvasRef}
+            aria-hidden="true"
             class="pixel-canvas absolute inset-0 h-full w-full"
           />
 
           {/* Celestial Sun / Crescent Moon */}
           <div
+            aria-hidden="true"
             class="absolute right-[18%] top-[12%] h-14 w-14 sm:h-16 sm:w-16"
             style={{
               transform: `translate3d(${(-Math.min(projectTrackOffset.value * 0.03, 45)).toFixed(1)}px, ${(-Math.min(props.smoothY * 0.05, 42)).toFixed(1)}px, 0)`,
@@ -631,7 +693,7 @@ export default defineComponent({
           </div>
 
           {/* Layer 1: Interactive Spring-Physics Pixel Clouds */}
-          <div class="absolute inset-0">
+          <div class="absolute inset-0" aria-hidden="true">
             {clouds.map((cloud, idx) => (
               <div
                 key={cloud.id}
@@ -654,6 +716,7 @@ export default defineComponent({
 
           {/* Layer 2: Calm Pixel Sea & Far Rolling Hill */}
           <div
+            aria-hidden="true"
             class="absolute inset-x-0 bottom-0 h-[34vh] min-h-[210px]"
             style={{
               transform: `translate3d(0, ${(-parallaxHillFar).toFixed(1)}px, 0)`,
@@ -694,10 +757,33 @@ export default defineComponent({
             </svg>
           </div>
 
-          {/* Layer 3: Crisp Pixel Lighthouse + Cottage */}
-          <div
+          {/* Layer 3: Interactive Accessible Pixel Lighthouse + Cottage */}
+          <button
             ref={lighthouseWrapRef}
-            class="absolute bottom-[8%] right-[2%] w-[260px] transition-transform duration-150 sm:right-[6%] sm:w-[340px] lg:right-[9%] lg:w-[410px]"
+            type="button"
+            data-cursor="lighthouse"
+            aria-pressed={props.isNight ? isHoveringLighthouse.value : undefined}
+            aria-label={
+              props.isNight
+                ? isHoveringLighthouse.value
+                  ? "Lepaskan kunci sorot lampu mercusuar"
+                  : "Kunci sorot lampu mercusuar agar mengikuti kursor"
+                : "Klik mercusuar untuk memanggil burung camar piksel"
+            }
+            onClick={activateLighthouse}
+            onFocus={() => {
+              isLighthouseHovered.value = true;
+            }}
+            onBlur={() => {
+              isLighthouseHovered.value = false;
+            }}
+            onMouseenter={() => {
+              isLighthouseHovered.value = true;
+            }}
+            onMouseleave={() => {
+              isLighthouseHovered.value = false;
+            }}
+            class="pointer-events-auto group absolute bottom-[8%] right-[2%] w-[260px] border-0 bg-transparent p-0 text-left transition-transform duration-150 focus-visible:outline-2 sm:right-[6%] sm:w-[340px] lg:right-[9%] lg:w-[410px]"
             style={{
               transform: `translate3d(0, ${(-parallaxLighthouse).toFixed(1)}px, 0)${
                 !props.isNight && isSquashing.value
@@ -706,19 +792,32 @@ export default defineComponent({
               }`,
             }}
           >
+            {/* Subtle discoverability hint on hover / focus / active lock */}
+            {(isLighthouseHovered.value || (props.isNight && isHoveringLighthouse.value)) && (
+              <span
+                aria-hidden="true"
+                class="pointer-events-none absolute left-[24%] top-[6%] z-10 border-2 border-[var(--border-pixel)] bg-[var(--surface)] px-2 py-0.5 font-pixel text-[10px] font-bold text-[var(--ink)] shadow-[2px_2px_0_0_var(--shadow-pixel)]"
+              >
+                {props.isNight
+                  ? isHoveringLighthouse.value
+                    ? "✦ Sorot Terkunci"
+                    : "✦ Kunci Sorot"
+                  : "✦ Panggil Camar"}
+              </span>
+            )}
             <div class="aspect-[128/112] w-full">
               <PixelLighthouseSprite
                 isNight={props.isNight}
-                flareIntensity={flareIntensity.value}
-                isHovered={isHoveringLighthouse.value}
+                isHovered={isHoveringLighthouse.value || isLighthouseHovered.value}
                 flagFrame={flagFrame.value}
               />
             </div>
-          </div>
+          </button>
 
           {/* Layer 4: Foreground Meadow with Swaying Grass Blades */}
           <div
-            class="absolute inset-x-0 -bottom-6 h-[18vh] min-h-[115px]"
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-x-0 -bottom-6 h-[18vh] min-h-[115px]"
             style={{
               transform: `translate3d(0, ${(-parallaxHillNear).toFixed(1)}px, 0)`,
             }}
@@ -730,10 +829,11 @@ export default defineComponent({
             />
           </div>
 
-          {/* Layer 5: Front Canvas (360-deg Searchlight Beam + Organic Fireflies) */}
+          {/* Layer 5: Front Canvas (360-deg Searchlight Beam + Starburst Flare + Organic Fireflies) */}
           <canvas
             ref={frontCanvasRef}
-            class="pixel-canvas absolute inset-0 h-full w-full"
+            aria-hidden="true"
+            class="pixel-canvas pointer-events-none absolute inset-0 h-full w-full"
           />
         </div>
       );

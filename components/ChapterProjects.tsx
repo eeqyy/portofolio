@@ -15,7 +15,7 @@ export default defineComponent({
   name: "ChapterProjects",
   props: {
     smoothY: { type: Number, default: 0 },
-    velocity: { type: Number, default: 0 },
+    activeChapter: { type: String, default: "babak-1" },
     reducedMotion: { type: Boolean, default: false },
   },
   setup(props) {
@@ -25,6 +25,9 @@ export default defineComponent({
     const cardRefs = ref<(HTMLElement | null)[]>([]);
 
     const viewportWidth = ref(1200);
+    const windowHeight = ref(800);
+    const sectionTop = ref(0);
+    const sectionHeight = ref(0);
     const cardWidth = ref(500);
     const maxShift = ref(0);
     const cardCenters = ref<number[]>([]);
@@ -39,7 +42,13 @@ export default defineComponent({
     function measure() {
       if (!import.meta.client) return;
       viewportWidth.value = window.innerWidth;
+      windowHeight.value = window.innerHeight;
       cardWidth.value = Math.min(Math.round(viewportWidth.value * 0.72), 500);
+
+      if (sectionRef.value) {
+        sectionTop.value = sectionRef.value.offsetTop;
+        sectionHeight.value = sectionRef.value.offsetHeight;
+      }
 
       if (!viewportRef.value || !trackRef.value) return;
       const vw = viewportRef.value.clientWidth;
@@ -57,22 +66,39 @@ export default defineComponent({
       measure();
     }
 
+    function onKeyDown(e: KeyboardEvent) {
+      if (!useHorizontal.value || props.activeChapter !== "babak-2") return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        jumpToProject(currentFocusIndex.value + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        jumpToProject(currentFocusIndex.value - 1);
+      }
+    }
+
     onMounted(() => {
       mq = window.matchMedia("(min-width: 768px)");
       void syncDesktop();
       mq.addEventListener("change", syncDesktop);
 
-      if ("ResizeObserver" in window && trackRef.value && viewportRef.value) {
+      if ("ResizeObserver" in window && viewportRef.value && sectionRef.value) {
         ro = new ResizeObserver(() => measure());
-        ro.observe(trackRef.value);
         ro.observe(viewportRef.value);
+        ro.observe(sectionRef.value);
       }
       window.addEventListener("resize", measure, { passive: true });
+      window.addEventListener("keydown", onKeyDown);
     });
 
     onBeforeUnmount(() => {
       mq?.removeEventListener("change", syncDesktop);
       window.removeEventListener("resize", measure);
+      window.removeEventListener("keydown", onKeyDown);
       ro?.disconnect();
     });
 
@@ -84,12 +110,11 @@ export default defineComponent({
       Math.max(24, Math.round((viewportWidth.value - cardWidth.value) / 2)),
     );
 
-    // 0..1 progress across the sticky horizontal track
+    // 0..1 progress across the sticky horizontal track (uses cached layout metrics)
     const trackProgress = computed(() => {
-      if (!useHorizontal.value || !sectionRef.value) return 0;
-      const el = sectionRef.value;
-      const totalScrollable = Math.max(1, el.offsetHeight - window.innerHeight);
-      const localY = props.smoothY - el.offsetTop;
+      if (!useHorizontal.value || sectionHeight.value <= 0) return 0;
+      const totalScrollable = Math.max(1, sectionHeight.value - windowHeight.value);
+      const localY = props.smoothY - sectionTop.value;
       return Math.min(1, Math.max(0, localY / totalScrollable));
     });
 
@@ -137,16 +162,9 @@ export default defineComponent({
       activeProjectIndex.value = idx;
     });
 
-    // Subtle velocity-driven tilt/skew during scroll
-    const scrollSkewDeg = computed(() => {
-      if (!useHorizontal.value) return 0;
-      const raw = -props.velocity * 0.032;
-      return Math.max(-3.2, Math.min(3.2, raw));
-    });
-
-    function jumpToProject(index: number) {
+    function jumpToProject(index: number, silent = false) {
       const clamped = Math.max(0, Math.min(PROJECTS.length - 1, index));
-      playClick(620);
+      if (!silent) playClick(620);
 
       if (!useHorizontal.value || !sectionRef.value) {
         const el = cardRefs.value[clamped];
@@ -154,8 +172,8 @@ export default defineComponent({
         return;
       }
 
-      const el = sectionRef.value;
-      const totalScrollable = Math.max(1, el.offsetHeight - window.innerHeight);
+      measure();
+      const totalScrollable = Math.max(1, sectionHeight.value - windowHeight.value);
       const centerInTrack = cardCenters.value[clamped] ?? 0;
       const desiredShift = Math.max(
         0,
@@ -163,13 +181,21 @@ export default defineComponent({
       );
       const targetProgress =
         maxShift.value > 0 ? desiredShift / maxShift.value : 0;
-      const targetY = el.offsetTop + targetProgress * totalScrollable;
+      const targetY = sectionTop.value + targetProgress * totalScrollable;
+
+      // Avoid double-smoothing lag when already pinned inside the sticky section:
+      // let useSmoothScroll glide translateX in one clean curve.
+      const inStickyRange =
+        window.scrollY >= sectionTop.value - 8 &&
+        window.scrollY <= sectionTop.value + totalScrollable + 8;
 
       window.scrollTo({
         top: Math.round(targetY),
-        behavior: "smooth",
+        behavior: inStickyRange ? ("instant" as ScrollBehavior) : "smooth",
       });
     }
+
+    const horizontalHeightVh = Math.max(220, PROJECTS.length * 85);
 
     return () => {
       const activeIdx = currentFocusIndex.value;
@@ -180,7 +206,12 @@ export default defineComponent({
           ref={sectionRef}
           id="babak-2"
           aria-labelledby="projects-title"
-          class={`relative ${useHorizontal.value ? "h-[380vh]" : "py-16 sm:py-24"}`}
+          class={`relative ${useHorizontal.value ? "" : "py-16 sm:py-24"}`}
+          style={
+            useHorizontal.value
+              ? { height: `${horizontalHeightVh}vh` }
+              : undefined
+          }
         >
           <div
             class={
@@ -199,7 +230,7 @@ export default defineComponent({
                   <div class="flex items-center gap-4">
                     {useHorizontal.value && (
                       <span class="hidden font-pixel text-xs text-[var(--muted)] lg:inline">
-                        Gulir ↓ atau klik panah ← → untuk melompat
+                        Gulir ↓ atau pakai panah ← → untuk melompat
                       </span>
                     )}
                     <a
@@ -262,7 +293,7 @@ export default defineComponent({
                     ? {
                         paddingLeft: `${trackPaddingX.value}px`,
                         paddingRight: `${trackPaddingX.value}px`,
-                        transform: `translate3d(-${translateX.value.toFixed(1)}px, 0, 0)`,
+                        transform: `translate3d(-${translateX.value.toFixed(2)}px, 0, 0)`,
                       }
                     : undefined
                 }
@@ -274,13 +305,13 @@ export default defineComponent({
                   };
                   const isFocused = useHorizontal.value && idx === activeIdx;
                   const scale = useHorizontal.value
-                    ? 0.94 + metric.focus * 0.08
+                    ? 0.95 + metric.focus * 0.06
                     : 1;
                   const opacity = useHorizontal.value
-                    ? 0.76 + metric.focus * 0.24
+                    ? 0.78 + metric.focus * 0.22
                     : 1;
                   const innerParallax = useHorizontal.value
-                    ? metric.distNorm * -22
+                    ? metric.distNorm * -20
                     : 0;
 
                   return (
@@ -290,15 +321,20 @@ export default defineComponent({
                         cardRefs.value[idx] = el as HTMLElement | null;
                       }}
                       data-cursor="card"
-                      class={`pixel-box flex flex-col overflow-hidden transition-[border-color,box-shadow] duration-200 ${
+                      onFocusin={() => {
+                        if (useHorizontal.value && idx !== activeIdx) {
+                          jumpToProject(idx, true);
+                        }
+                      }}
+                      class={`pixel-box flex flex-col overflow-hidden ${
                         isFocused ? "pixel-card-active" : ""
-                      } ${useHorizontal.value ? "shrink-0" : "w-full"}`}
+                      } ${useHorizontal.value ? "shrink-0 will-change-transform" : "w-full"}`}
                       style={
                         useHorizontal.value
                           ? {
                               width: `${cardWidth.value}px`,
-                              opacity: opacity.toFixed(2),
-                              transform: `scale(${scale.toFixed(3)}) skewX(${scrollSkewDeg.value.toFixed(2)}deg)`,
+                              opacity: opacity.toFixed(3),
+                              transform: `translate3d(0, 0, 0) scale(${scale.toFixed(4)})`,
                             }
                           : undefined
                       }
@@ -314,10 +350,13 @@ export default defineComponent({
                         <img
                           src={project.image}
                           alt={`Pratinjau ${project.title}`}
+                          width={1440}
+                          height={900}
                           loading="lazy"
-                          class="h-full w-[114%] max-w-none object-cover transition-transform duration-500 group-hover:scale-105"
+                          decoding="async"
+                          class="h-full w-[114%] max-w-none object-cover will-change-transform"
                           style={{
-                            transform: `translate3d(${innerParallax.toFixed(1)}px, 0, 0)`,
+                            transform: `translate3d(${innerParallax.toFixed(2)}px, 0, 0)`,
                           }}
                         />
                         <span class="absolute left-3 top-3 border-2 border-[var(--border-pixel)] bg-[var(--surface)] px-2 py-0.5 font-pixel text-xs font-bold text-[var(--ink)] shadow-[2px_2px_0_0_var(--shadow-pixel)]">

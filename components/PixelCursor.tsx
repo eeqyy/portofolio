@@ -56,10 +56,10 @@ export default defineComponent({
             : "default";
       } else if (target.closest("[data-cursor='mascot']")) {
         mode.value = "mascot";
+      } else if (target.closest("[data-cursor='lighthouse']") || isHoveringLighthouse.value) {
+        mode.value = "lighthouse";
       } else if (target.closest("a, button, [role='button']")) {
         mode.value = "pointer";
-      } else if (isHoveringLighthouse.value) {
-        mode.value = "lighthouse";
       } else if (target.closest("[data-cursor='card']")) {
         mode.value = "card";
       } else if (y < window.innerHeight * 0.42) {
@@ -97,6 +97,7 @@ export default defineComponent({
               : "#d46b4b",
         });
         if (trail.length > 26) trail.shift();
+        startLoop();
       }
     }
 
@@ -128,11 +129,16 @@ export default defineComponent({
         }
         ctx.globalAlpha = 1;
       }
-      rafId = requestAnimationFrame(tick);
+
+      if (trail.length > 0 && enabled.value) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
     }
 
     function startLoop() {
-      if (!rafId && enabled.value) {
+      if (!rafId && enabled.value && trail.length > 0) {
         rafId = requestAnimationFrame(tick);
       }
     }
@@ -149,9 +155,8 @@ export default defineComponent({
       syncClass(enabled.value);
       if (!enabled.value) {
         visible.value = false;
+        trail.length = 0;
         stopLoop();
-      } else {
-        startLoop();
       }
     }
 

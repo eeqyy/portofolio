@@ -1,10 +1,9 @@
-import { ref } from "vue";
+import { useState } from "#imports";
 
-const sfxEnabled = ref(false);
 let audioCtx: AudioContext | null = null;
 
-function ensureAudioContext(): AudioContext | null {
-  if (!import.meta.client || !sfxEnabled.value) return null;
+function ensureAudioContext(enabled: boolean): AudioContext | null {
+  if (!import.meta.client || !enabled) return null;
   if (!audioCtx) {
     const Ctx =
       window.AudioContext ||
@@ -22,6 +21,8 @@ function ensureAudioContext(): AudioContext | null {
  * Pure Web Audio API retro synthesizer (zero external audio files).
  */
 export function useRetroAudio() {
+  const sfxEnabled = useState<boolean>("retro-audio-sfx", () => false);
+
   function toggleSfx() {
     sfxEnabled.value = !sfxEnabled.value;
     if (sfxEnabled.value) {
@@ -30,7 +31,7 @@ export function useRetroAudio() {
   }
 
   function playClick(pitch = 520) {
-    const ctx = ensureAudioContext();
+    const ctx = ensureAudioContext(sfxEnabled.value);
     if (!ctx) return;
 
     const now = ctx.currentTime;
@@ -50,7 +51,7 @@ export function useRetroAudio() {
   }
 
   function playChime() {
-    const ctx = ensureAudioContext();
+    const ctx = ensureAudioContext(sfxEnabled.value);
     if (!ctx) return;
 
     const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
@@ -73,7 +74,7 @@ export function useRetroAudio() {
   }
 
   function playSkyShift(toNight: boolean) {
-    const ctx = ensureAudioContext();
+    const ctx = ensureAudioContext(sfxEnabled.value);
     if (!ctx) return;
 
     const notes = toNight ? [587.33, 440, 349.23] : [392, 523.25, 659.25];

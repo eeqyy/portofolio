@@ -11,12 +11,7 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@tresjs/cientos": "^4.3.1",
-    "@tresjs/core": "^4.3.1",
-    "@tresjs/nuxt": "^4.0.0",
-    "@vueuse/motion": "^3.0.3",
     "nuxt": "^3.21.11",
-    "three": "^0.179.1",
     "vue": "^3.5.40",
     "vue-router": "^5.2.0"
   },

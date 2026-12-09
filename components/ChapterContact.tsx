@@ -1,11 +1,45 @@
-import { defineComponent } from "vue";
+import { defineComponent, onBeforeUnmount, ref } from "vue";
 import { useRetroAudio } from "~/composables/useRetroAudio";
 import { CONTACTS } from "~/data/portfolio";
+
+const PRIMARY_EMAIL = "eqy.dev@gmail.com";
 
 export default defineComponent({
   name: "ChapterContact",
   setup() {
-    const { playClick } = useRetroAudio();
+    const { playClick, playChime } = useRetroAudio();
+    const copied = ref(false);
+    let copyTimer = 0;
+
+    async function copyEmail() {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(PRIMARY_EMAIL);
+        } else {
+          const input = document.createElement("textarea");
+          input.value = PRIMARY_EMAIL;
+          input.setAttribute("readonly", "");
+          input.style.position = "fixed";
+          input.style.opacity = "0";
+          document.body.appendChild(input);
+          input.select();
+          document.execCommand("copy");
+          document.body.removeChild(input);
+        }
+        copied.value = true;
+        playChime();
+        window.clearTimeout(copyTimer);
+        copyTimer = window.setTimeout(() => {
+          copied.value = false;
+        }, 2200);
+      } catch {
+        playClick(420);
+      }
+    }
+
+    onBeforeUnmount(() => {
+      window.clearTimeout(copyTimer);
+    });
 
     return () => (
       <footer
@@ -36,14 +70,24 @@ export default defineComponent({
               </p>
             </div>
 
-            <a
-              href="mailto:eqy.dev@gmail.com"
-              onClick={() => playClick(660)}
-              class="pixel-btn pixel-btn-primary shrink-0"
-            >
-              <span>Kirim Email Sekarang</span>
-              <span aria-hidden="true">↗</span>
-            </a>
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+              <a
+                href={`mailto:${PRIMARY_EMAIL}`}
+                onClick={() => playClick(660)}
+                class="pixel-btn pixel-btn-primary"
+              >
+                <span>Kirim Email Sekarang</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <button
+                type="button"
+                onClick={copyEmail}
+                aria-live="polite"
+                class="pixel-btn pixel-btn-secondary"
+              >
+                <span>{copied.value ? "✓ Email Tersalin" : "Salin Email"}</span>
+              </button>
+            </div>
           </div>
 
           <ul class="mt-6 grid grid-cols-1 gap-3 list-none p-0 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 
 /**
- * Provides heavy-inertia linear-interpolated (lerp = 0.06) scroll telemetry
+ * Provides frame-rate-independent heavy-inertia linear-interpolated scroll telemetry
  * driven by `requestAnimationFrame` for deep, tactile cinematic scroll pacing.
  */
 export function useSmoothScroll() {
@@ -14,7 +14,21 @@ export function useSmoothScroll() {
   let targetY = 0;
   let currentY = 0;
   let rafId = 0;
+  let lastTime = 0;
   let scrollIdleTimer = 0;
+
+  function updateProgress(y: number) {
+    const doc = document.documentElement;
+    const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+    progress.value = Math.min(100, Math.max(0, (y / maxScroll) * 100));
+  }
+
+  function startLoop() {
+    if (!rafId && !reducedMotion.value) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(tick);
+    }
+  }
 
   function onNativeScroll() {
     targetY = window.scrollY || 0;
@@ -29,21 +43,28 @@ export function useSmoothScroll() {
       smoothY.value = currentY;
       velocity.value = 0;
       updateProgress(currentY);
+    } else {
+      startLoop();
     }
   }
 
-  function updateProgress(y: number) {
-    const doc = document.documentElement;
-    const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
-    progress.value = Math.min(100, Math.max(0, (y / maxScroll) * 100));
-  }
+  function tick(now: number) {
+    if (!lastTime) lastTime = now;
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
 
-  function tick() {
     const diff = targetY - currentY;
-    // Heavy inertia lerp (0.06) for smooth, weighted cinematic motion
-    currentY += diff * 0.06;
-    if (Math.abs(diff) < 0.05) {
+    // Frame-rate-independent lerp (~0.16 per 60Hz frame: smooth yet snappy)
+    const factor = 1 - Math.pow(1 - 0.16, dt * 60);
+    currentY += diff * factor;
+
+    if (Math.abs(diff) < 0.15) {
       currentY = targetY;
+      velocity.value = 0;
+      smoothY.value = currentY;
+      updateProgress(currentY);
+      rafId = 0;
+      return;
     }
 
     velocity.value = diff;
@@ -64,10 +85,6 @@ export function useSmoothScroll() {
 
     window.addEventListener("scroll", onNativeScroll, { passive: true });
     window.addEventListener("resize", onNativeScroll, { passive: true });
-
-    if (!reducedMotion.value) {
-      rafId = requestAnimationFrame(tick);
-    }
   });
 
   onBeforeUnmount(() => {

@@ -8,7 +8,6 @@ export const PixelLighthouseSprite = defineComponent({
   name: "PixelLighthouseSprite",
   props: {
     isNight: { type: Boolean, required: true },
-    flareIntensity: { type: Number, default: 0 },
     isHovered: { type: Boolean, default: false },
     flagFrame: { type: Number, default: 0 },
   },
@@ -23,7 +22,6 @@ export const PixelLighthouseSprite = defineComponent({
       const railColor = props.isNight ? "#1a1829" : "#3a3430";
       const stoneLight = props.isNight ? "#48515c" : "#898f7f";
       const stoneDark = props.isNight ? "#2c343d" : "#676e60";
-      const showFlare = props.isNight && props.flareIntensity > 0.18;
 
       return (
         <svg
@@ -171,36 +169,6 @@ export const PixelLighthouseSprite = defineComponent({
             fill={railColor}
             fill-opacity="0.4"
           />
-
-          {/* Pixel starburst flare when beam points forward toward viewer */}
-          {showFlare && (
-            <>
-              <rect
-                x="49"
-                y="19"
-                width="12"
-                height="7"
-                fill="#fff9d6"
-                fill-opacity={Math.min(0.95, props.flareIntensity)}
-              />
-              <rect
-                x="54"
-                y="12"
-                width="2"
-                height="21"
-                fill="#fff6b8"
-                fill-opacity={Math.min(0.85, props.flareIntensity * 0.85)}
-              />
-              <rect
-                x="43"
-                y="22"
-                width="24"
-                height="2"
-                fill="#fff6b8"
-                fill-opacity={Math.min(0.85, props.flareIntensity * 0.85)}
-              />
-            </>
-          )}
 
           {/* Lantern Dome & Spire + Fluttering Pixel Flag */}
           <rect x="46" y="15" width="18" height="3" fill={roofMain} />

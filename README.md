@@ -6,7 +6,7 @@ interaktif **Eqy**, galeri proyek horizontal, dan efek suara retro Web Audio
 API. Dibangun dengan Nuxt 3 (SSR) + Vue TSX dan siap dideploy ke Vercel,
 Netlify, atau Node server.
 
-Live: [portofolio-bice-mu-50.vercel.app](https://portofolio-bice-mu-50.vercel.app)
+Live: [portofolio-bice-mu-50.vercel.app](https://eeqyy.vercel.app)
 
 ## Tech stack
 
